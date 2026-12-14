@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type {
@@ -231,8 +232,11 @@ app.post('/api/chat', async (req, res) => {
 async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
   const distPath = path.resolve(__dirname, 'dist');
+  const distIndexPath = path.join(distPath, 'index.html');
+  const hasDistBuild = fs.existsSync(distIndexPath);
   const isProd =
-    process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE);
+    hasDistBuild &&
+    (process.env.NODE_ENV === 'production' || process.env.npm_lifecycle_event === 'start');
 
   if (!isProd) {
     try {
@@ -242,16 +246,19 @@ async function startServer() {
         appType: 'spa',
       });
       app.use(vite.middlewares);
-    } catch {
+    } catch (err) {
+      if (!hasDistBuild) {
+        throw err;
+      }
       app.use(express.static(distPath));
       app.get('*', (_req, res) => {
-        res.sendFile(path.join(distPath, 'index.html'));
+        res.sendFile(distIndexPath);
       });
     }
   } else {
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      res.sendFile(distIndexPath);
     });
   }
 
