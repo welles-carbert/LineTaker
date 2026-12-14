@@ -19,6 +19,7 @@ import {
   saveLastPicks,
   savePaperBets,
 } from './utils/storage';
+import { calculateNightlyTotals } from './utils/bettingMath';
 import { Header, type ActiveTab } from './components/Header';
 import { TonightTab } from './components/TonightTab';
 import { PicksTab } from './components/PicksTab';
@@ -276,6 +277,9 @@ export default function App() {
   }
 
   const pendingCount = paperBets.filter((b) => b.status === 'pending').length;
+  const tonightSummary = gameDate
+    ? calculateNightlyTotals(paperBets).find((n) => n.date === gameDate) ?? null
+    : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0D121C] text-[#F3F6FC]">
@@ -313,6 +317,7 @@ export default function App() {
               onFindBestBets={() => void handleFindBestBets()}
               findingPicks={findingPicks}
               picksError={picksError}
+              tonightSummary={tonightSummary}
             />
           )}
 

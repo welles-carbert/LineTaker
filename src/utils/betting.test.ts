@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  calculateAvgBetProbFromDailyProfit,
   calculateBankrollStats,
+  calculateNightlyTotals,
+  calculateSlipTotals,
   computeExpectedValue,
   computeSettledProfit,
   computeTakeAtOdds,
@@ -407,4 +410,103 @@ test('parseEspnBoxscore and Polymarket underdog spread grading work end-to-end',
   assert.equal(propYes.status, 'won');
   assert.equal(propYes.settlementNote, 'Jayson Tatum: 36 pts, line 30.5');
 });
+
+test('calculateAvgBetProbFromDailyProfit derives single-bet probability from daily profit', () => {
+  // Break-even ($0 profit on $100 stake at 50% avg market prob) => 50.0%
+  const even = calculateAvgBetProbFromDailyProfit(0, 100, 50);
+  assert.equal(even.avgBetProbPct, 50);
+  assert.equal(even.edgeOverBreakEvenPct, 0);
+  assert.equal(even.dailyRoiPct, 0);
+
+  // +$20 profit on $100 stake at 50% avg market prob (+20% ROI) => 60.0%
+  const winning = calculateAvgBetProbFromDailyProfit(20, 100, 50);
+  assert.equal(winning.avgBetProbPct, 60);
+  assert.equal(winning.edgeOverBreakEvenPct, 10);
+  assert.equal(winning.dailyRoiPct, 20);
+
+  // -$25 profit on $100 stake at 52% avg market prob (-25% ROI) => 39.0%
+  const losing = calculateAvgBetProbFromDailyProfit(-25, 100, 52);
+  assert.equal(losing.avgBetProbPct, 39);
+  assert.equal(losing.edgeOverBreakEvenPct, -13);
+  assert.equal(losing.dailyRoiPct, -25);
+
+  // Clamps cleanly at [0, 100]
+  assert.equal(calculateAvgBetProbFromDailyProfit(-150, 100, 50).avgBetProbPct, 0);
+  assert.equal(calculateAvgBetProbFromDailyProfit(250, 100, 60).avgBetProbPct, 100);
+});
+
+test('calculateNightlyTotals groups by gameDate newest-first with stake total, profit, and avg bet prob', () => {
+  const bets: PaperBet[] = [
+    makeBet({
+      id: 'n1-1',
+      gameDate: '2026-12-12',
+      stake: 20,
+      marketProb: 50,
+      aiProb: 58,
+      status: 'won',
+      profit: 20,
+    }),
+    makeBet({
+      id: 'n1-2',
+      gameDate: '2026-12-12',
+      stake: 20,
+      marketProb: 50,
+      aiProb: 56,
+      status: 'lost',
+      profit: -20,
+    }),
+    makeBet({
+      id: 'n2-1',
+      gameDate: '2026-12-13',
+      stake: 30,
+      marketProb: 50,
+      aiProb: 60,
+      status: 'won',
+      profit: 30,
+    }),
+    makeBet({
+      id: 'n2-2',
+      gameDate: '2026-12-13',
+      stake: 20,
+      marketProb: 50,
+      aiProb: 55,
+      status: 'pending',
+      profit: null,
+    }),
+  ];
+
+  const nightly = calculateNightlyTotals(bets);
+  assert.equal(nightly.length, 2);
+
+  // Most recent night first (2026-12-13)
+  assert.equal(nightly[0].date, '2026-12-13');
+  assert.equal(nightly[0].betCount, 2);
+  assert.equal(nightly[0].totalStake, 50);
+  assert.equal(nightly[0].settledStake, 30);
+  assert.equal(nightly[0].totalProfit, 30);
+  assert.equal(nightly[0].roiPct, 100);
+  assert.equal(nightly[0].wins, 1);
+  assert.equal(nightly[0].pending, 1);
+  assert.equal(nightly[0].avgBetProbFromProfit, 100);
+
+  // Prior night (2026-12-12): $40 staked, $0 profit => 50% avg bet prob
+  assert.equal(nightly[1].date, '2026-12-12');
+  assert.equal(nightly[1].totalStake, 40);
+  assert.equal(nightly[1].totalProfit, 0);
+  assert.equal(nightly[1].avgBetProbFromProfit, 50);
+});
+
+test('calculateSlipTotals sums stake, EV, max potential profit, and average probabilities', () => {
+  const totals = calculateSlipTotals([
+    { stake: 20, marketProb: 50, aiProb: 58, expectedValueDollars: 3.2 },
+    { stake: 10, marketProb: 40, aiProb: 48, expectedValueDollars: 2.0 },
+  ]);
+
+  assert.equal(totals.totalStake, 30);
+  assert.equal(totals.totalExpectedValue, 5.2);
+  assert.equal(totals.maxPotentialProfit, 35); // $20 + $15
+  assert.equal(totals.avgMarketProb, 45);
+  assert.equal(totals.avgAiProb, 53);
+});
+
 

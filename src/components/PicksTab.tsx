@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, ClipboardCopy, Code2, ExternalLink, Loader2, X } from 'lucide-react';
 import type { AIPick, GroundingCitation } from '../types';
+import { calculateSlipTotals } from '../utils/bettingMath';
 import { formatCurrency } from '../utils/storage';
 
 interface PicksTabProps {
@@ -14,6 +15,7 @@ interface PicksTabProps {
 }
 
 function formatSlipText(picks: AIPick[], generatedAt: string | null): string {
+  const totals = calculateSlipTotals(picks);
   const header = `LineTaker Paper Slip${
     generatedAt ? ` (${new Date(generatedAt).toLocaleString()})` : ''
   }`;
@@ -21,7 +23,8 @@ function formatSlipText(picks: AIPick[], generatedAt: string | null): string {
     (p) =>
       `#${p.rank} ${p.betLabel} (${p.game}) | Mkt ${p.marketProb.toFixed(1)}% (${p.marketOdds}) -> AI ${p.aiProb.toFixed(1)}% | Edge +${p.edgePoints.toFixed(1)} pts | Stake $${p.stake} | Take at ${p.takeAtOdds}`
   );
-  return `${header}\n${'-'.repeat(48)}\n${lines.join('\n')}\nPaper betting only.`;
+  const footer = `Night Stake Total: ${formatCurrency(totals.totalStake)} | Avg Bet Prob: AI ${totals.avgAiProb.toFixed(1)}% (Mkt ${totals.avgMarketProb.toFixed(1)}%) | Est. EV: ${formatCurrency(totals.totalExpectedValue, true)} | Potential Profit (if all hit): ${formatCurrency(totals.maxPotentialProfit, true)}`;
+  return `${header}\n${'-'.repeat(48)}\n${lines.join('\n')}\n${'-'.repeat(48)}\n${footer}\nPaper betting only.`;
 }
 
 function confidenceLabel(level: AIPick['confidence']): { text: string; className: string } {
@@ -42,6 +45,8 @@ export function PicksTab({
   const [showInputModal, setShowInputModal] = useState(false);
   const [copiedSlip, setCopiedSlip] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
+
+  const slipTotals = calculateSlipTotals(picks);
 
   async function handleCopySlip() {
     if (picks.length === 0) return;
@@ -149,6 +154,47 @@ export function PicksTab({
           </button>
         </div>
       </div>
+
+      {/* Tonight's Slip Totals Strip */}
+      <section
+        aria-label="Tonight's slip totals"
+        className="grid grid-cols-1 gap-3 rounded-xl border border-[#232E45] bg-[#151C2B] p-4 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-[#232E45]"
+      >
+        <div>
+          <div className="text-xs text-[#8C9BB5]">Tonight&apos;s Stake Total</div>
+          <div className="mt-1 font-mono-num text-xl font-bold text-[#F3F6FC]">
+            {formatCurrency(slipTotals.totalStake)}
+          </div>
+          <div className="text-[11px] text-[#7B8BA6]">Across {picks.length} ranked picks</div>
+        </div>
+        <div className="lg:pl-4">
+          <div className="text-xs text-[#8C9BB5]">Total Potential Profit</div>
+          <div className="mt-1 font-mono-num text-xl font-bold text-[#22C55E]">
+            {formatCurrency(slipTotals.maxPotentialProfit, true)}
+          </div>
+          <div className="text-[11px] text-[#7B8BA6]">Net profit if all {picks.length} hit</div>
+        </div>
+        <div className="lg:pl-4">
+          <div className="text-xs text-[#8C9BB5]">Combined Expected Value</div>
+          <div
+            className={`mt-1 font-mono-num text-xl font-bold ${
+              slipTotals.totalExpectedValue >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'
+            }`}
+          >
+            {formatCurrency(slipTotals.totalExpectedValue, true)}
+          </div>
+          <div className="text-[11px] text-[#7B8BA6]">Model-projected nightly edge</div>
+        </div>
+        <div className="lg:pl-4">
+          <div className="text-xs text-[#8C9BB5]">Avg Bet Probability</div>
+          <div className="mt-1 font-mono-num text-xl font-bold text-[#FF8A3D]">
+            {slipTotals.avgAiProb.toFixed(1)}%
+          </div>
+          <div className="font-mono-num text-[11px] text-[#7B8BA6]">
+            Market avg {slipTotals.avgMarketProb.toFixed(1)}%
+          </div>
+        </div>
+      </section>
 
       {/* Grounding News Citations */}
       {citations.length > 0 && (

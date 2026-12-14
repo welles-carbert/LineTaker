@@ -7,7 +7,8 @@ import type {
   SportsMarketType,
   StakeRange,
 } from '../types';
-import { formatMinutesAgo } from '../utils/storage';
+import { STAKE_RANGES, type NightlySummary } from '../utils/bettingMath';
+import { formatCurrency, formatMinutesAgo } from '../utils/storage';
 
 const BET_TYPE_OPTIONS: Array<{
   id: BetTypeFilter;
@@ -77,6 +78,7 @@ interface TonightTabProps {
   onFindBestBets: () => void;
   findingPicks: boolean;
   picksError: string | null;
+  tonightSummary: NightlySummary | null;
 }
 
 export function TonightTab({
@@ -99,6 +101,7 @@ export function TonightTab({
   onFindBestBets,
   findingPicks,
   picksError,
+  tonightSummary,
 }: TonightTabProps) {
   // Count markets per type across selected games (or all games if none selected yet)
   const referenceGames =
@@ -478,6 +481,42 @@ export function TonightTab({
                 );
               })}
             </div>
+            {(() => {
+              const [minStake, maxStake] = STAKE_RANGES[stakeRange];
+              return (
+                <div className="space-y-1 rounded-lg border border-[#232E45] bg-[#0D121C]/70 px-3 py-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#8C9BB5]">Est. nightly total (5 picks)</span>
+                    <span className="font-mono-num font-semibold text-[#F3F6FC]">
+                      ${minStake * 5}–${maxStake * 5}
+                    </span>
+                  </div>
+                  {tonightSummary && (
+                    <div className="flex items-center justify-between gap-2 border-t border-[#1E293B] pt-1.5">
+                      <span className="text-[#8C9BB5]">
+                        Logged tonight ({tonightSummary.betCount})
+                      </span>
+                      <span className="font-mono-num font-semibold text-[#CBD5E1]">
+                        {formatCurrency(tonightSummary.totalStake)}
+                        {tonightSummary.hasSettled && (
+                          <span
+                            className={`ml-1.5 ${
+                              tonightSummary.totalProfit > 0
+                                ? 'text-[#22C55E]'
+                                : tonightSummary.totalProfit < 0
+                                ? 'text-[#EF4444]'
+                                : 'text-[#9BA8C0]'
+                            }`}
+                          >
+                            ({formatCurrency(tonightSummary.totalProfit, true)})
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Risk Level */}
