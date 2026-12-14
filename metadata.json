@@ -1,0 +1,6 @@
+{
+  "name": "LineTaker",
+  "description": "AI-assisted NBA paper betting analytics dashboard powered by live NBA, Polymarket, ESPN injury data, and Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
